@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c141d">
+  <title>Black Lady — карточный тренажёр</title>
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-row">
+      <a href="#table" class="brand"><span class="brand-mark" aria-hidden="true">♠</span><span>Black Lady</span></a>
+      <nav class="site-nav" aria-label="Разделы">
+        <a href="#table" data-nav="table">Стол</a>
+        <a href="#players" data-nav="players">Игроки</a>
+        <a href="#history" data-nav="history">История</a>
+      </nav>
+      <div id="account" class="account-slot"></div>
+    </div>
+  </header>
+  <main id="main" class="shell"></main>
+  <dialog id="dialog" class="dialog" aria-labelledby="dialog-title"></dialog>
+  <div class="sr-only" id="announcer" role="status" aria-live="polite"></div>
+  <noscript><p class="shell">Для игры включите JavaScript.</p></noscript>
+</body>
+</html>
