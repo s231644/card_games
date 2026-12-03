@@ -1,0 +1,11 @@
+{
+  "name": "card-games",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.5.0" },
+  "scripts": {
+    "start": "node --use-env-proxy --use-system-ca src/server.js",
+    "test": "node --test"
+  }
+}
