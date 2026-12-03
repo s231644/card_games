@@ -164,7 +164,9 @@ test('OpenRouter routing, legal decisions, error recovery and an unrated substit
   } finally {
     release()
   }
-  assert.equal((await player.request(route + 'advance', { ...move, poll: true })).data.code, 'provider_error')
+  const failure = await player.request(route + 'advance', { ...move, poll: true })
+  assert.equal(failure.status, 424)
+  assert.equal(failure.data.code, 'provider_error')
   assert.equal((await player.ok('session')).game.version, game.version)
   illegal = false
   game = await player.ok(route + 'advance', { version: game.version, fallback: true })

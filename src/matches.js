@@ -111,7 +111,7 @@ export class Matches {
         engine.act(actor, cards)
       } catch (error) {
         if (!live || error.code !== 'illegal_action') throw error
-        throw new AppError(502, 'Модель выбрала недопустимый ход.', 'provider_error')
+        throw new AppError(424, 'Модель выбрала недопустимый ход.', 'provider_error')
       }
       return this.save(row, engine, player.kind === 'openrouter' && fallback && !forced)
     } finally {
