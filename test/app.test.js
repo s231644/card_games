@@ -29,10 +29,18 @@ function client(base, initialCookie = '') {
     }
     return { status: response.status, data: await response.json() }
   }
+  async function advance(path, body) {
+    let result = await request(path, body)
+    while (result.status === 202) {
+      await new Promise(resolve => setTimeout(resolve, 2))
+      result = await request(path, { version: body.version, poll: true })
+    }
+    return result
+  }
   return {
-    request, cookie: () => cookie,
+    request, advance, cookie: () => cookie,
     async ok(path, body) {
-      const { status, data } = await request(path, body)
+      const { status, data } = await (path.endsWith('/advance') ? advance(path, body) : request(path, body))
       assert.ok(status < 400, JSON.stringify(data))
       return data
     },
@@ -111,11 +119,15 @@ test('OpenRouter routing, legal decisions, error recovery and an unrated substit
   const key = 'sk-or-integration-test'
   const seen = new Set()
   let illegal = true
+  let calls = 0
+  let release
+  const waitForModel = new Promise(resolve => { release = resolve })
   const provider = new OpenRouter(async (url, options) => {
     assert.equal(options.headers.Authorization, 'Bearer ' + key)
     if (url.endsWith('/key')) return Response.json({ data: {} })
     assert.ok(url.endsWith('/chat/completions'))
     const body = JSON.parse(options.body)
+    calls++
     seen.add(body.model)
     const position = JSON.parse(body.messages[1].content)
     assert.equal('hands' in position, false)
@@ -123,7 +135,10 @@ test('OpenRouter routing, legal decisions, error recovery and an unrated substit
     if (position.phase === 'pass') assert.deepEqual(position.received, [])
     assert.ok(position.legal.every(card => position.hand.includes(card)))
     const cards = position.legal.slice(0, position.phase === 'pass' ? 3 : 1)
-    if (illegal) return Response.json({ choices: [{ message: { content: '{"cards":["XX"]}' } }] })
+    if (illegal) {
+      await waitForModel
+      return Response.json({ choices: [{ message: { content: '{"cards":["XX"]}' } }] })
+    }
     return Response.json({ choices: [{ message: { content: JSON.stringify({ cards }) } }] })
   })
   const app = await serve({ provider })
@@ -140,7 +155,16 @@ test('OpenRouter routing, legal decisions, error recovery and an unrated substit
   let game = await player.ok('matches', table)
   const route = 'matches/' + game.id + '/'
   game = await player.ok(route + 'play', { version: game.version, cards: game.legal.slice(0, 3) })
-  assert.equal((await player.request(route + 'advance', { version: game.version })).data.code, 'provider_error')
+  const move = { version: game.version }
+  try {
+    assert.equal((await player.request(route + 'advance', move)).status, 202)
+    assert.equal((await player.request(route + 'advance', move)).status, 202)
+    assert.equal((await player.request(route + 'advance', { ...move, poll: true })).status, 202)
+    assert.equal(calls, 1)
+  } finally {
+    release()
+  }
+  assert.equal((await player.request(route + 'advance', { ...move, poll: true })).data.code, 'provider_error')
   assert.equal((await player.ok('session')).game.version, game.version)
   illegal = false
   game = await player.ok(route + 'advance', { version: game.version, fallback: true })

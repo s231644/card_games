@@ -23,7 +23,8 @@ async function api(path, body) {
   }
   const result = await response.json().catch(() => null)
   if (!response.ok || !result) {
-    const error = new Error(result?.error ?? 'Сервер не ответил. Попробуйте ещё раз.')
+    const error = new Error(result?.error ?? (response.ok ? 'Сервер вернул неожиданный ответ.' :
+      `Соединение с игровым сервером прервалось (HTTP ${response.status}). Попробуйте ещё раз.`))
     error.code = result?.code
     throw error
   }
@@ -247,7 +248,13 @@ async function move(action, payload = {}) {
   state.notice = ''
   render()
   try {
-    const result = await api(`matches/${id}/${action}`, { ...payload, version })
+    const path = `matches/${id}/${action}`
+    let result = await api(path, { ...payload, version })
+    while (result.pending && state.account?.id === owner) {
+      await new Promise(resolve => setTimeout(resolve, 750))
+      if (state.account?.id !== owner) return
+      result = await api(path, { version, poll: true })
+    }
     if (state.account?.id !== owner) return
     state.blocked = null
     state.selected.clear()
@@ -266,6 +273,7 @@ async function move(action, payload = {}) {
     if (state.account?.id !== owner) return
     if (error.code === 'stale_game' || error.code === 'login_required') {
       try { await loadSession() } catch { /* Keep the current position for retry. */ }
+      if (state.account?.id !== owner || state.game?.version !== version) return
     }
     if (action === 'advance' && state.game?.actor > 0) state.blocked = error
     else state.notice = error.message

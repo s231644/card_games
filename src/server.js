@@ -131,10 +131,13 @@ export function createApp({ path = ':memory:', provider = new OpenRouter() } = {
       if (method === 'GET' && !action) return json(response, 200, matches.detail(store.getMatch(owner, id)))
       if (method === 'POST' && action) {
         const body = await readJson(request)
+        if (action === 'advance') {
+          const result = await matches.requestAdvance(owner, id, body, auth.key(session))
+          return json(response, result.pending ? 202 : 200, result)
+        }
         const row = matches.active(owner, id, body.version)
         if (action === 'play') return json(response, 200, matches.play(row, body.cards))
         if (action === 'continue') return json(response, 200, matches.continue(row))
-        if (action === 'advance') return json(response, 200, await matches.advance(row, auth.key(session), body.fallback === true))
         matches.abandon(row)
         return json(response, 200, { ok: true })
       }

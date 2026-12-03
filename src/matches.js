@@ -7,6 +7,7 @@ export class Matches {
     this.store = store
     this.provider = provider
     this.pending = new Set()
+    this.jobs = new Map()
   }
 
   start(owner, body, key) {
@@ -57,6 +58,37 @@ export class Matches {
     const engine = new BlackLady(row.state)
     engine.continue()
     return this.save(row, engine)
+  }
+
+  requestAdvance(owner, id, { version, poll, fallback }, key) {
+    const row = this.store.getMatch(owner, id)
+    const job = this.jobs.get(owner)
+    const same = job?.id === id && job.version === version
+    if (same && job.pending) return { pending: true }
+    if (poll === true) {
+      if (row.version > version) return this.view(row)
+      if (same && job.error) throw job.error
+      throw new AppError(409, 'Ожидание хода прервалось. Повторите ход.', 'interrupted_move')
+    }
+    if (row.status !== 'active' || row.version !== version) {
+      throw new AppError(409, 'Стол обновился. Попробуйте ещё раз.', 'stale_game')
+    }
+    if (row.mode === 'local' || fallback === true) return this.advance(row, key, fallback === true)
+
+    const next = { id, version, pending: true }
+    this.jobs.set(owner, next)
+    void this.advance(row, key, false).then(
+      () => { if (this.jobs.get(owner) === next) this.jobs.delete(owner) },
+      error => {
+        next.pending = false
+        next.error = error instanceof AppError ? error : new AppError(500, 'Сервер не смог сохранить ход. Повторите попытку.')
+        const expiry = setTimeout(() => {
+          if (this.jobs.get(owner) === next) this.jobs.delete(owner)
+        }, 120_000)
+        expiry.unref()
+      },
+    )
+    return { pending: true }
   }
 
   async advance(row, key, fallback) {

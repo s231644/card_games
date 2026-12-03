@@ -25,7 +25,7 @@ export class OpenRouter {
           ...(payload && { 'Content-Type': 'application/json', 'X-Title': 'Black Lady' }),
         },
         body: payload && JSON.stringify(payload),
-        signal: AbortSignal.timeout(payload ? 25_000 : 10_000),
+        signal: AbortSignal.timeout(payload ? 55_000 : 10_000),
         redirect: 'error',
       })
     } catch (error) {
